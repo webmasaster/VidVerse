@@ -1,25 +1,23 @@
-import dotenv from "dotenv";
+import "./config/env.js";
+
 import connectDB from "./db/index.js";
 import { app } from "./app.js";
-dotenv.config({
-  path: "./env",
-});
+import { env } from "./config/env.js";
 
-connectDB()
-.then(() => {
-  // app.on("error", (error) => {
-  //   console.log("Error: ", error);
-  //   throw error;
-  // }
-  // );
-  app.listen(process.env.PORT || 8000, () => {
-    console.log(`Server is listening on port: ${process.env.PORT}`);
+const startServer = async () => {
+  try {
+    await connectDB();
+
+    app.listen(env.PORT, () => {
+      console.log(`Server is listening on port ${env.PORT}`);
+    });
+  } catch (error) {
+    console.error("Failed to start server:", error);
+    process.exit(1);
   }
-  );
-}
-).catch((error) => {
- console.log("Error connecting to MongoDB: ", error);
-})
+};
+
+startServer();
 
 /*
 import express from "express"
