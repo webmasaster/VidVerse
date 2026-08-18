@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { DB_NAME } from "../constants.js";
 import { env } from "../config/env.js";
+import { logger } from "../utils/logger.js";
 
 const connectDB = async () => {
   try {
@@ -8,13 +9,23 @@ const connectDB = async () => {
       `${env.MONGODB_URI}/${DB_NAME}`
     );
 
-    console.log(
-      `MongoDB connected !! DB HOST: ${connectionInstance.connection.host}`
+    logger.info(
+      {
+        host: connectionInstance.connection.host,
+        database: DB_NAME,
+      },
+      "MongoDB connected"
     );
 
     return connectionInstance;
   } catch (error) {
-    console.error("MongoDB connection error:", error);
+    logger.error(
+      {
+        err: error,
+      },
+      "MongoDB connection failed"
+    );
+
     throw error;
   }
 };

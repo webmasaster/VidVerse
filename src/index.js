@@ -3,16 +3,29 @@ import "./config/env.js";
 import connectDB from "./db/index.js";
 import { app } from "./app.js";
 import { env } from "./config/env.js";
+import { logger } from "./utils/logger.js";
 
 const startServer = async () => {
   try {
     await connectDB();
 
     app.listen(env.PORT, () => {
-      console.log(`Server is listening on port ${env.PORT}`);
+      logger.info(
+        {
+          port: env.PORT,
+          environment: env.NODE_ENV,
+        },
+        "Server started"
+      );
     });
   } catch (error) {
-    console.error("Failed to start server:", error);
+    logger.fatal(
+      {
+        err: error,
+      },
+      "Failed to start server"
+    );
+
     process.exit(1);
   }
 };

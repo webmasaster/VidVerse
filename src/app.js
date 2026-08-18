@@ -16,6 +16,7 @@ import playlistRouter from "./routes/playlist.routes.js";
 import dashboardRouter from "./routes/dashboard.routes.js";
 
 import { requestId } from "./middlewares/requestId.middleware.js";
+import { requestLogger } from "./middlewares/requestLogger.middleware.js";
 import {
   notFoundHandler,
   errorHandler,
@@ -26,14 +27,21 @@ const app = express();
 /*
  * Security
  */
+
 app.disable("x-powered-by");
-app.use(helmet());
+
+app.use(
+  helmet({
+    strictTransportSecurity:
+      env.NODE_ENV === "production",
+  })
+);
 
 /*
  * Request tracking
  */
 app.use(requestId);
-
+app.use(requestLogger);
 /*
  * CORS
  */

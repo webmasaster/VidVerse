@@ -1,3 +1,5 @@
+import { logger } from "../utils/logger.js";
+
 export const notFoundHandler = (req, res) => {
   return res.status(404).json({
     success: false,
@@ -9,14 +11,16 @@ export const notFoundHandler = (req, res) => {
 export const errorHandler = (err, req, res, next) => {
   const statusCode = err.statusCode || 500;
 
-  console.error({
-    requestId: req.requestId,
-    method: req.method,
-    url: req.originalUrl,
-    statusCode,
-    message: err.message,
-    stack: err.stack,
-  });
+  logger.error(
+    {
+      err,
+      requestId: req.requestId,
+      method: req.method,
+      url: req.originalUrl,
+      statusCode,
+    },
+    "Request failed"
+  );
 
   const response = {
     success: false,
