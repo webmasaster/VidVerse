@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { redisClient } from "../lib/redis.js";
 
 const healthcheck = asyncHandler(async (req, res) => {
   return res
@@ -25,14 +26,16 @@ const liveness = asyncHandler(async (req, res) => {
 
 const readiness = asyncHandler(async (req, res) => {
   const mongoReady = mongoose.connection.readyState === 1;
+  const redisReady = redisClient.isReady;
 
-  if (!mongoReady) {
+  if (!mongoReady || !redisReady) {
     return res.status(503).json({
       success: false,
       status: "NOT_READY",
       service: "videotube-api",
       dependencies: {
-        mongodb: "DOWN",
+        mongodb: mongoReady ? "UP" : "DOWN",
+        redis: redisReady ? "UP" : "DOWN",
       },
       timestamp: new Date().toISOString(),
     });
@@ -44,6 +47,7 @@ const readiness = asyncHandler(async (req, res) => {
     service: "videotube-api",
     dependencies: {
       mongodb: "UP",
+      redis: "UP",
     },
     timestamp: new Date().toISOString(),
   });

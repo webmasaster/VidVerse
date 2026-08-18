@@ -3,6 +3,10 @@ import "./config/env.js";
 import connectDB, {
   disconnectDB,
 } from "./db/index.js";
+import {
+  connectRedis,
+  disconnectRedis,
+} from "./lib/redis.js";
 
 import { app } from "./app.js";
 import { env } from "./config/env.js";
@@ -13,6 +17,7 @@ let server;
 const startServer = async () => {
   try {
     await connectDB();
+    await connectRedis();
 
     server = app.listen(env.PORT, () => {
       logger.info(
