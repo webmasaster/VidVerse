@@ -30,4 +30,26 @@ const connectDB = async () => {
   }
 };
 
+const disconnectDB = async () => {
+  try {
+    await mongoose.connection.close();
+
+    logger.info("MongoDB connection closed");
+  } catch (error) {
+    logger.error(
+      {
+        err: error,
+      },
+      "Failed to close MongoDB connection"
+    );
+
+    throw error;
+  }
+};
+
+export {
+  connectDB,
+  disconnectDB,
+};
+
 export default connectDB;

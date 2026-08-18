@@ -1,15 +1,20 @@
 import "./config/env.js";
 
-import connectDB from "./db/index.js";
+import connectDB, {
+  disconnectDB,
+} from "./db/index.js";
+
 import { app } from "./app.js";
 import { env } from "./config/env.js";
 import { logger } from "./utils/logger.js";
+
+let server;
 
 const startServer = async () => {
   try {
     await connectDB();
 
-    app.listen(env.PORT, () => {
+    server = app.listen(env.PORT, () => {
       logger.info(
         {
           port: env.PORT,
@@ -29,6 +34,36 @@ const startServer = async () => {
     process.exit(1);
   }
 };
+
+const shutdown = async (signal) => {
+  logger.info(
+    {
+      signal,
+    },
+    "Shutdown signal received"
+  );
+
+  if (!server) {
+    await disconnectDB();
+    process.exit(0);
+  }
+
+  server.close(async () => {
+    logger.info("HTTP server closed");
+
+    await disconnectDB();
+
+    process.exit(0);
+  });
+};
+
+process.on("SIGTERM", () => {
+  shutdown("SIGTERM");
+});
+
+process.on("SIGINT", () => {
+  shutdown("SIGINT");
+});
 
 startServer();
 
