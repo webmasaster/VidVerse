@@ -1,4 +1,25 @@
 services:
+
+  video-temp-init:
+    image: videotube-api:local
+
+    container_name: videotube-video-temp-init
+
+    user: root
+
+    command:
+      - sh
+      - -c
+      - |
+        mkdir -p /app/public/temp
+        chown -R node:node /app/public/temp
+
+    volumes:
+      - video-temp:/app/public/temp
+
+    networks:
+      - videotube-network
+
   api:
     build:
       context: .
@@ -15,12 +36,57 @@ services:
       NODE_ENV: production
       PORT: 8000
       REDIS_URL: redis://redis:6379
-      RABBITMQ_URL: amqp://videotube:videotube@rabbitmq:5672
+      RABBITMQ_URL: amqp://videotube:videotube@rabbitmq:5672/videotube
+
+    volumes:
+      - video-temp:/app/public/temp
 
     ports:
       - "8000:8000"
 
     depends_on:
+
+      video-temp-init:
+        condition: service_completed_successfully
+
+      redis:
+        condition: service_healthy
+
+      rabbitmq:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+    networks:
+      - videotube-network
+
+  video-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: videotube-api:local
+
+    container_name: videotube-video-worker
+
+    env_file:
+      - .env
+
+    environment:
+      NODE_ENV: production
+      REDIS_URL: redis://redis:6379
+      RABBITMQ_URL: amqp://videotube:videotube@rabbitmq:5672/videotube
+
+    volumes:
+      - video-temp:/app/public/temp
+
+    command: ["node", "src/workers/video.worker.js"]
+
+    depends_on:
+
+      video-temp-init:
+        condition: service_completed_successfully
+
       redis:
         condition: service_healthy
 
@@ -97,6 +163,7 @@ services:
 volumes:
   redis-data:
   rabbitmq-data:
+  video-temp:
 
 networks:
   videotube-network:

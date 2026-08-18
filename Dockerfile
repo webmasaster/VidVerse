@@ -6,11 +6,14 @@ ENV NODE_ENV=production
 
 COPY package*.json ./
 
-RUN npm ci --omit=dev \
-    && chmod +x /app/node_modules/@ffprobe-installer/linux-x64/ffprobe
+RUN apk add --no-cache ffmpeg \
+    && npm ci --omit=dev
 
 COPY src ./src
 COPY public ./public
+
+RUN mkdir -p /app/public/temp \
+    && chown -R node:node /app/public/temp
 
 USER node
 

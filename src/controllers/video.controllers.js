@@ -6,6 +6,7 @@ import { ApiResponse } from "../utils/ApiResponse.js"
 import { asyncHandler } from "../utils/asyncHandler.js"
 import { uploadOnCloudinary } from "../utils/cloudinary.js"
 import { getVideoDuration } from "../utils/ffmpeg.js"
+import { publishVideoJob } from "../queues/video.queue.js";
 
 import {
     getJson,
@@ -73,57 +74,68 @@ const getAllVideos = asyncHandler(async (req, res) => {
 })
 
 const publishAVideo = asyncHandler(async (req, res) => {
-    const { title, description} = req.body
-    // TODO: get video, upload to cloudinary, create video
-    if(!title){
-        throw new ApiError(400,"Title is required")
+    const { title, description } = req.body;
+
+    if (!title) {
+        throw new ApiError(400, "Title is required");
     }
-    if(!description){
-        throw new ApiError(400,"Description is required")
+
+    if (!description) {
+        throw new ApiError(400, "Description is required");
     }
+
     const videoLocalPath = req.files?.videoFile?.[0]?.path;
     const thumbnailLocalPath = req.files?.thumbnail?.[0]?.path;
-    if(!videoLocalPath){
-        throw new ApiError(400,"Video file is required")
-    }
-    if(!thumbnailLocalPath){
-        throw new ApiError(400,"Thumbnail file is required")
-    }
-    
-    try{
-        console.log("Video path:", videoLocalPath);
-        const duration=await getVideoDuration(videoLocalPath)
-        const thumbnail=await uploadOnCloudinary(thumbnailLocalPath)
-        if(!thumbnail){
-            throw new ApiError(500,"Something went wrong while uploading thumbnail")
-        }
-        const videoFile=await uploadOnCloudinary(videoLocalPath)
-        if(!videoFile){
-            throw new ApiError(500,"Something went wrong while uploading video file")
-        }
 
-        const videoDoc=await Video.create({
-            title,
-            description,
-            thumbnail:thumbnail.url,
-            videoFile:videoFile.url,
-            duration,
-            owner:req.user?._id
-        })
-        if(!videoDoc){
-            throw new ApiError(500,"Something went wrong while creating video")
-        }
-        return res
-        .status(201)
-        .json(
-            new ApiResponse(201,videoDoc,"Video published successfully")
-        )   
+    if (!videoLocalPath) {
+        throw new ApiError(400, "Video file is required");
     }
-    catch(err){
-        console.log("Error while publishing video", err);
-        throw new ApiError(500,"Something went wrong while publishing video")
+
+    if (!thumbnailLocalPath) {
+        throw new ApiError(400, "Thumbnail file is required");
     }
-})
+
+    const videoDoc = await Video.create({
+        title,
+        description,
+        owner: req.user._id,
+        status: "PROCESSING",
+        videoFile: null,
+        thumbnail: null,
+        duration: null,
+    });
+
+    try {
+        await publishVideoJob({
+            type: "VIDEO_PROCESSING",
+            videoId: videoDoc._id.toString(),
+            userId: req.user._id.toString(),
+            videoLocalPath,
+            thumbnailLocalPath,
+        });
+    } catch (error) {
+        await Video.findByIdAndUpdate(videoDoc._id, {
+            status: "FAILED",
+            processingError: "Failed to publish video processing job",
+        });
+
+        throw new ApiError(
+            500,
+            "Failed to queue video processing job"
+        );
+    }
+
+    return res.status(202).json(
+        new ApiResponse(
+            202,
+            {
+                videoId: videoDoc._id,
+                status: "PROCESSING",
+            },
+            "Video uploaded and processing started"
+        )
+    );
+});
 
 const getVideoById = asyncHandler(async (req, res) => {
     const { videoId } = req.params

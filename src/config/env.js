@@ -9,6 +9,7 @@ const requiredEnv = [
   "REFRESH_TOKEN_SECRET",
   "CORS_ORIGIN",
   "REDIS_URL",
+  "RABBITMQ_URL",
 ];
 
 for (const key of requiredEnv) {
@@ -25,6 +26,8 @@ export const env = {
   MONGODB_URI: process.env.MONGODB_URI,
 
   REDIS_URL: process.env.REDIS_URL,
+
+  RABBITMQ_URL: process.env.RABBITMQ_URL,
 
   ACCESS_TOKEN_SECRET: process.env.ACCESS_TOKEN_SECRET,
 

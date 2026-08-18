@@ -1,18 +1,24 @@
 import ffmpeg from "fluent-ffmpeg";
-import ffmpegInstaller from "@ffmpeg-installer/ffmpeg";
-import ffprobeInstaller from "@ffprobe-installer/ffprobe";
 
-ffmpeg.setFfmpegPath(ffmpegInstaller.path);
-ffmpeg.setFfprobePath(ffprobeInstaller.path);
+ffmpeg.setFfmpegPath("/usr/bin/ffmpeg");
+ffmpeg.setFfprobePath("/usr/bin/ffprobe");
 
 export const getVideoDuration = (videoPath) => {
   return new Promise((resolve, reject) => {
     ffmpeg.ffprobe(videoPath, (err, metadata) => {
       if (err) {
         reject(err);
-      } else {
-        resolve(metadata.format.duration);
+        return;
       }
+
+      const duration = metadata?.format?.duration;
+
+      if (typeof duration !== "number") {
+        reject(new Error("Unable to determine video duration"));
+        return;
+      }
+
+      resolve(duration);
     });
   });
 };
