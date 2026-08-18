@@ -9,14 +9,30 @@ import {
 } from "../controllers/video.controllers.js";
 import { verifyJWT } from "../middlewares/auth.middleware.js";
 import { upload } from "../middlewares/multer.middlewares.js";
+import { rateLimit } from "../middlewares/rateLimit.middleware.js";
 
 const router = Router();
-router.use(verifyJWT); // Apply verifyJWT middleware to all routes in this file
+
+router.use(verifyJWT);
 
 router
   .route("/")
-  .get(getAllVideos)
+  .get(
+    rateLimit({
+      windowSeconds: 60,
+      maxRequests: 100,
+      keyPrefix: "video-read",
+      keyGenerator: (req) => `user:${req.user._id}`,
+    }),
+    getAllVideos
+  )
   .post(
+    rateLimit({
+      windowSeconds: 3600,
+      maxRequests: 10,
+      keyPrefix: "video-upload",
+      keyGenerator: (req) => `user:${req.user._id}`,
+    }),
     upload.fields([
       {
         name: "videoFile",
@@ -31,11 +47,48 @@ router
   );
 
 router
-  .route("/:videoId")
-  .get(getVideoById)
-  .delete(deleteVideo)
-  .patch(upload.single("thumbnail"), updateVideo);
+  .route("/toggle/publish/:videoId")
+  .patch(
+    rateLimit({
+      windowSeconds: 60,
+      maxRequests: 30,
+      keyPrefix: "video-write",
+      keyGenerator: (req) => `user:${req.user._id}`,
+    }),
+    togglePublishStatus
+  );
 
-router.route("/toggle/publish/:videoId").patch(togglePublishStatus);
+router
+  .route("/:videoId")
+  .get(
+    rateLimit({
+      windowSeconds: 60,
+      maxRequests: 100,
+      keyPrefix: "video-read",
+      keyGenerator: (req) => `user:${req.user._id}`,
+    }),
+    getVideoById
+  )
+  .delete(
+    rateLimit({
+      windowSeconds: 60,
+      maxRequests: 30,
+      keyPrefix: "video-write",
+      keyGenerator: (req) => `user:${req.user._id}`,
+    }),
+    deleteVideo
+  )
+  .patch(
+    rateLimit({
+      windowSeconds: 60,
+      maxRequests: 30,
+      keyPrefix: "video-write",
+      keyGenerator: (req) => `user:${req.user._id}`,
+    }),
+    upload.single("thumbnail"),
+    updateVideo
+  );
+
+
 
 export default router;
