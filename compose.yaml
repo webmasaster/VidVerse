@@ -1,0 +1,103 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: videotube-api:local
+
+    container_name: videotube-api
+
+    env_file:
+      - .env
+
+    environment:
+      NODE_ENV: production
+      PORT: 8000
+      REDIS_URL: redis://redis:6379
+      RABBITMQ_URL: amqp://videotube:videotube@rabbitmq:5672
+
+    ports:
+      - "8000:8000"
+
+    depends_on:
+      redis:
+        condition: service_healthy
+
+      rabbitmq:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+    networks:
+      - videotube-network
+
+  redis:
+    image: redis:7-alpine
+
+    container_name: videotube-redis
+
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+
+    volumes:
+      - redis-data:/data
+
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "redis-cli",
+          "ping"
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+    restart: unless-stopped
+
+    networks:
+      - videotube-network
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+
+    container_name: videotube-rabbitmq
+
+    environment:
+      RABBITMQ_DEFAULT_USER: videotube
+      RABBITMQ_DEFAULT_PASS: videotube
+      RABBITMQ_DEFAULT_VHOST: videotube
+
+    ports:
+      - "15672:15672"
+
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "rabbitmq-diagnostics",
+          "-q",
+          "ping"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+    restart: unless-stopped
+
+    networks:
+      - videotube-network
+
+volumes:
+  redis-data:
+  rabbitmq-data:
+
+networks:
+  videotube-network:
+    driver: bridge

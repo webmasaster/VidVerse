@@ -54,11 +54,12 @@ const shutdown = async (signal) => {
   }
 
   server.close(async () => {
-    logger.info("HTTP server closed");
+  logger.info("HTTP server closed");
 
-    await disconnectDB();
+  await disconnectRedis();
+  await disconnectDB();
 
-    process.exit(0);
+  process.exit(0);
   });
 };
 

@@ -1,11 +1,19 @@
-import mongoose, {isValidObjectId} from "mongoose"
-import {Video} from "../models/video.models.js"
-import {User} from "../models/user.models.js"
-import {ApiError} from "../utils/ApiError.js"
-import {ApiResponse} from "../utils/ApiResponse.js"
-import {asyncHandler} from "../utils/asyncHandler.js"
-import {uploadOnCloudinary} from "../utils/cloudinary.js"
-import {getVideoDuration} from "../utils/ffmpeg.js"
+import mongoose, { isValidObjectId } from "mongoose"
+import { Video } from "../models/video.models.js"
+import { User } from "../models/user.models.js"
+import { ApiError } from "../utils/ApiError.js"
+import { ApiResponse } from "../utils/ApiResponse.js"
+import { asyncHandler } from "../utils/asyncHandler.js"
+import { uploadOnCloudinary } from "../utils/cloudinary.js"
+import { getVideoDuration } from "../utils/ffmpeg.js"
+
+import {
+    getJson,
+    setJson,
+    del,
+} from "../services/cache.service.js"
+
+import { videoKey } from "../utils/cacheKeys.js"
 
 
 const getAllVideos = asyncHandler(async (req, res) => {
@@ -73,8 +81,8 @@ const publishAVideo = asyncHandler(async (req, res) => {
     if(!description){
         throw new ApiError(400,"Description is required")
     }
-    const videoLocalPath=req.files?.videoFile[0]?.path
-    const thumbnailLocalPath=req.files?.thumbnail[0]?.path
+    const videoLocalPath = req.files?.videoFile?.[0]?.path;
+    const thumbnailLocalPath = req.files?.thumbnail?.[0]?.path;
     if(!videoLocalPath){
         throw new ApiError(400,"Video file is required")
     }
@@ -119,21 +127,50 @@ const publishAVideo = asyncHandler(async (req, res) => {
 
 const getVideoById = asyncHandler(async (req, res) => {
     const { videoId } = req.params
-    //TODO: get video by id
 
-    if(!isValidObjectId(videoId)){
-        throw new ApiError(400,"Invalid video ID")
+    if (!isValidObjectId(videoId)) {
+        throw new ApiError(400, "Invalid video ID")
     }
 
-    const video=await Video.findById(videoId).populate("owner","name email")
-    if(!video){
-        throw new ApiError(404,"Video not found")
+    const cacheKey = videoKey(videoId)
+
+    // 1. Check Redis
+    const cachedVideo = await getJson(cacheKey)
+
+    if (cachedVideo) {
+        return res
+            .status(200)
+            .json(
+                new ApiResponse(
+                    200,
+                    cachedVideo,
+                    "Video fetched successfully"
+                )
+            )
     }
+
+    // 2. Redis MISS → MongoDB
+    const video = await Video.findById(videoId)
+        .populate("owner", "name email")
+        .lean()
+
+    if (!video) {
+        throw new ApiError(404, "Video not found")
+    }
+
+    // 3. Store in Redis
+    await setJson(cacheKey, video, 300)
+
+    // 4. Return response
     return res
-    .status(200)
-    .json(
-        new ApiResponse(200,video,"Video fetched successfully")
-    )
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                video,
+                "Video fetched successfully"
+            )
+        )
 })
 
 const updateVideo = asyncHandler(async (req, res) => {
@@ -145,30 +182,51 @@ const updateVideo = asyncHandler(async (req, res) => {
     }
     
     let updateData={title,description}
-    if(req.files){
-        const thumbnailLocalPath=req.file.path
-        if(!thumbnailLocalPath){
-            throw new ApiError(400,"Thumbnail file is missing")
-        }
-        const thumbnail=await uploadOnCloudinary(thumbnailLocalPath)
-        if(!thumbnail){
-            throw new ApiError(500,"Something went wrong while uploading thumbnail")
-        }
-        updateData.thumbnail=thumbnail.url
-        
+    if (req.file) {
+    const thumbnailLocalPath = req.file.path
+
+    if (!thumbnailLocalPath) {
+        throw new ApiError(
+            400,
+            "Thumbnail file is missing"
+        )
     }
 
-    const updatedVideo=await Video.findByIdAndUpdate(videoId,
-        {$set:updateData},
-        {new:true,runValidators:true})
-    if(!updatedVideo){
-        throw new ApiError(404,"Video not found")
-    }
-    return res
-    .status(200)
-    .json(
-        new ApiResponse(200,updatedVideo,"Video updated successfully")
+    const thumbnail = await uploadOnCloudinary(
+        thumbnailLocalPath
     )
+
+    if (!thumbnail) {
+        throw new ApiError(
+            500,
+            "Something went wrong while uploading thumbnail"
+        )
+    }
+
+    updateData.thumbnail = thumbnail.url
+}
+
+    const updatedVideo = await Video.findByIdAndUpdate(
+    videoId,
+    { $set: updateData },
+    { new: true, runValidators: true }
+    )
+
+    if (!updatedVideo) {
+        throw new ApiError(404, "Video not found")
+    }
+
+    await del(videoKey(videoId))
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                updatedVideo,
+                "Video updated successfully"
+            )
+        )
 
 })
 
@@ -182,6 +240,7 @@ const deleteVideo = asyncHandler(async (req, res) => {
     if(!deletedVideo){
         throw new ApiError(404,"Video not found")
     }
+    await del(videoKey(videoId))
     return res
     .status(200)
     .json(
@@ -201,6 +260,7 @@ const togglePublishStatus = asyncHandler(async (req, res) => {
     }
     video.isPublished=!video.isPublished
     const updatedVideo=await video.save()
+    await del(videoKey(videoId))
     return res
     .status(200)
     .json(
