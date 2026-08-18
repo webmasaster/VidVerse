@@ -25,4 +25,21 @@ export const requestLogger = pinoHttp({
   customErrorMessage: (req, res, err) => {
     return `${req.method} ${req.originalUrl} failed`;
   },
+
+  serializers: {
+    req(req) {
+      return {
+        id: req.id,
+        method: req.method,
+        url: req.originalUrl,
+        remoteAddress: req.socket?.remoteAddress,
+      };
+    },
+
+    res(res) {
+      return {
+        statusCode: res.statusCode,
+      };
+    },
+  },
 });
