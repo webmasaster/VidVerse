@@ -11,10 +11,23 @@ const uploadOnCloudinary = async (localFilePath, options = {}) => {
     throw new Error("Local file path is required");
   }
 
-  const response = await cloudinary.uploader.upload(localFilePath, {
+  const uploadOptions = {
     resource_type: options.resourceType || "auto",
-    folder: options.folder,
-  });
+  };
+
+  if (options.folder) {
+    uploadOptions.folder = options.folder;
+  }
+
+  if (options.publicId) {
+    uploadOptions.public_id = options.publicId;
+    uploadOptions.overwrite = true;
+  }
+
+  const response = await cloudinary.uploader.upload(
+    localFilePath,
+    uploadOptions
+  );
 
   return response;
 };

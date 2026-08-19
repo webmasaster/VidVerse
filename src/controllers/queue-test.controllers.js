@@ -5,8 +5,10 @@ import { publishVideoJob } from "../queues/video.queue.js";
 const publishQueueTest = asyncHandler(async (req, res) => {
   const job = {
     type: "VIDEO_PROCESSING",
-    videoId: "test-video-123",
+    videoId: "6a84e526e70829b2771671f1",
     userId: "test-user-123",
+    filePath: "public/temp/non-existent-video.mp4",
+    thumbnailPath: "public/temp/non-existent-thumbnail.jpg",
     timestamp: new Date().toISOString(),
   };
 
@@ -16,7 +18,7 @@ const publishQueueTest = asyncHandler(async (req, res) => {
     new ApiResponse(
       202,
       job,
-      "Video processing job published"
+      "Video processing failure-test job published"
     )
   );
 });

@@ -56,6 +56,11 @@ const videoSchema = new mongoose.Schema(
     default: null,
     },
 
+    processingAttempts: {
+      type: Number,
+      default: 0,
+    },
+
     processingStartedAt: {
     type: Date,
     default: null,
