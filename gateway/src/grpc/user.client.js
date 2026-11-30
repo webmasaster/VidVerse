@@ -47,6 +47,26 @@ const getUser = (userId) => {
   });
 };
 
+const login = ({ email, username, password }) => {
+  return new Promise((resolve, reject) => {
+    userClient.Login(
+      {
+        email: email || "",
+        username: username || "",
+        password,
+      },
+      (error, response) => {
+        if (error) {
+          return reject(error);
+        }
+
+        resolve(response);
+      }
+    );
+  });
+};
+
 export {
   getUser,
+  login,
 };
